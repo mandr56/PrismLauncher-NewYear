@@ -30,7 +30,9 @@
 #include "ui/themes/CatPack.h"
 #include "ui/themes/CustomTheme.h"
 #include "ui/themes/DarkTheme.h"
+#include "ui/themes/NewYearTheme.h"
 #include "ui/themes/SystemTheme.h"
+#include "ui/widgets/UiAnimationManager.h"
 
 #include "Application.h"
 #include "settings/SettingsObject.h"
@@ -146,6 +148,7 @@ void ThemeManager::initializeWidgets()
     auto darkThemeId = addTheme(std::make_unique<DarkTheme>());
     themeDebugLog() << "Loading Built-in Theme:" << darkThemeId;
     themeDebugLog() << "Loading Built-in Theme:" << addTheme(std::make_unique<BrightTheme>());
+    themeDebugLog() << "Loading Built-in Theme:" << addTheme(std::make_unique<NewYearTheme>());
 
     themeDebugLog() << "<> Initializing System Widget Themes";
     QStringList styles = QStyleFactory::keys();
@@ -268,6 +271,11 @@ void ThemeManager::setApplicationTheme(const QString& name, bool initial)
     if (themeIter != m_themes.end()) {
         auto& theme = themeIter->second;
         themeDebugLog() << "applying theme" << theme->name();
+        if (name != QLatin1String("newyear")) {
+            NewYearTheme::setActive(false);
+            NewYearTheme::restoreDefaultFont();
+            UiAnimationManager::instance()->setEnabled(false);
+        }
         theme->apply(initial);
         setTitlebarColorOfAllWindowsOnMac(qApp->palette().window().color());
 

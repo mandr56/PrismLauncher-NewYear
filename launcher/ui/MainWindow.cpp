@@ -110,6 +110,7 @@
 #include "ui/instanceview/InstanceProxyModel.h"
 #include "ui/instanceview/InstanceView.h"
 #include "ui/themes/ITheme.h"
+#include "ui/themes/NewYearTheme.h"
 #include "ui/themes/ThemeManager.h"
 #include "ui/widgets/EditableLabel.h"
 
@@ -152,10 +153,24 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
     ui->setupUi(this);
 
     setWindowIcon(APPLICATION->logo());
-    setWindowTitle(APPLICATION->applicationDisplayName());
+    setWindowTitle(QStringLiteral("Новогоднее издание ❄"));
 #ifndef QT_NO_ACCESSIBILITY
     setAccessibleName(BuildConfig.LAUNCHER_DISPLAYNAME);
 #endif
+
+    // Minecraft-style button variants and modern toolbar proportions
+    ui->actionLaunchInstance->setProperty("mcVariant", QStringLiteral("primary"));
+    ui->actionLaunchInstance->setProperty("mcTilt3D", true);
+    if (auto* launchBtn = ui->instanceToolBar->buttonForAction(ui->actionLaunchInstance)) {
+        launchBtn->setProperty("mcTilt3D", true);
+        launchBtn->setMouseTracking(true);
+        launchBtn->setAttribute(Qt::WA_Hover, true);
+    }
+    ui->actionAddInstance->setProperty("mcVariant", QStringLiteral("accent"));
+    ui->actionKillInstance->setProperty("mcVariant", QStringLiteral("danger"));
+    ui->actionDeleteInstance->setProperty("mcVariant", QStringLiteral("danger"));
+    ui->mainToolBar->setIconSize(QSize(20, 20));
+    ui->instanceToolBar->setIconSize(QSize(18, 18));
 
     // instance toolbar stuff
     {
@@ -173,7 +188,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
 
         m_changeIconButton = new QToolButton(infoWidget);
         m_changeIconButton->setObjectName(QStringLiteral("changeIconButton"));
-        m_changeIconButton->setIconSize({ ui->instanceToolBar->minimumWidth(), 80 });
+        m_changeIconButton->setProperty("mcFlat", true);
+        m_changeIconButton->setIconSize({ ui->instanceToolBar->minimumWidth(), 64 });
         m_changeIconButton->setAutoRaise(true);
         updateInstanceToolIcon("default");
         m_changeIconButton->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
@@ -340,6 +356,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         view->setSourceOfGroupCollapseStatus(
             [](const QString& groupName) -> bool { return APPLICATION->instances()->isGroupCollapsed(groupName); });
         connect(view, &InstanceView::groupStateChanged, APPLICATION->instances(), &InstanceList::on_GroupStateChanged);
+        view->setNewYearSceneEnabled(NewYearTheme::isActive());
         ui->horizontalLayout->addWidget(view);
     }
     // The cat background
@@ -1680,6 +1697,10 @@ void MainWindow::changeEvent(QEvent* event)
 {
     if (event->type() == QEvent::LanguageChange) {
         retranslateUi();
+    } else if (event->type() == QEvent::StyleChange) {
+        if (view) {
+            view->setNewYearSceneEnabled(NewYearTheme::isActive());
+        }
     }
     QMainWindow::changeEvent(event);
 }

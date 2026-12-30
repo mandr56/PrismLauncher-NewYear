@@ -810,6 +810,7 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
         // The cat
         m_settings->registerSetting("EnableCat", true);
         m_settings->registerSetting("TheCat", false);
+        m_settings->registerSetting("IcicleSounds", true);
         m_settings->registerSetting("CatOpacity", 100);
         m_settings->registerSetting("CatFit", "fit");
 
@@ -1270,18 +1271,13 @@ bool Application::createSetupWizard()
             if (QApplication::style()->name() == "breeze") {
                 defaultIconTheme = darkMode ? "breeze_dark" : "breeze_light";
             } else {
-                defaultIconTheme = darkMode ? "flat_white" : "flat";
+                defaultIconTheme = QStringLiteral("flat_white");
             }
 
             settings()->set("IconTheme", defaultIconTheme);
         }
         if (!validWidgets) {
-#if defined(Q_OS_LINUX)
-            const QString style = "system";
-#else
-            const QString style = darkMode ? QStringLiteral("dark") : QStringLiteral("bright");
-
-#endif
+            const QString style = QStringLiteral("newyear");
 
             settings()->set("ApplicationTheme", style);
         }
@@ -1540,6 +1536,10 @@ JavaInstallList* Application::javalist()
 
 QIcon Application::logo()
 {
+    const QString winterLogo = QStringLiteral(":/org.prismlauncher.PrismLauncher_256.png");
+    if (QFile::exists(winterLogo)) {
+        return QIcon(winterLogo);
+    }
     return QIcon(":/" + BuildConfig.LAUNCHER_SVGFILENAME);
 }
 

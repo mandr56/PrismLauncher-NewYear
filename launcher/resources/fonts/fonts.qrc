@@ -1,0 +1,6 @@
+<RCC>
+    <qresource prefix="/fonts">
+        <file>Monocraft.ttf</file>
+        <file>Monocraft-Bold.ttf</file>
+    </qresource>
+</RCC>

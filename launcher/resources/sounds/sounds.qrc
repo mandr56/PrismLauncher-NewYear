@@ -1,0 +1,11 @@
+<RCC>
+    <qresource prefix="/sounds">
+        <file>icicle_snap_1.wav</file>
+        <file>icicle_snap_2.wav</file>
+        <file>icicle_shatter_1.wav</file>
+        <file>icicle_shatter_2.wav</file>
+        <file>candy_snap.wav</file>
+        <file>candy_shatter.wav</file>
+        <file>freeze_crack.wav</file>
+    </qresource>
+</RCC>

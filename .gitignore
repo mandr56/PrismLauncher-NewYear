@@ -62,3 +62,7 @@ flatbuild
 
 # Snap
 *.snap
+
+# Local packaged builds and isolated user data
+dist/
+UserData/

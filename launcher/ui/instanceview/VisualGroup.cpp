@@ -48,6 +48,7 @@
 #include "InstanceList.h"
 #include "InstanceView.h"
 #include "icons/IconList.h"
+#include "ui/widgets/UiAnimationManager.h"
 
 VisualGroup::VisualGroup(QString text, InstanceView* view) : view(view), text(std::move(text)), collapsed(false) {}
 
@@ -220,18 +221,26 @@ void VisualGroup::drawHeader(QPainter* painter, const QStyleOptionViewItem& opti
 
     // BEGIN: horizontal line
     {
-        penColor.setAlphaF(0.05f);
-        pen.setColor(penColor);
-        painter->setPen(pen);
         // startPoint is left + arrow + text + space
         const int startPoint = optRect.left() + fontMetrics.height() +
                                fontMetrics.size(Qt::AlignLeft | Qt::AlignVCenter, textToDraw).width() + 20 + (hasIcon ? iconSize + 3 : 0);
         painter->setRenderHint(QPainter::Antialiasing, false);
-        QPolygon polygon;
-        // for some reason the height (yPos) doesn't look centered, so we are adding 1 to the center height
         const int lineHeight = centerHeight + 1;
-        polygon << QPoint(startPoint, lineHeight) << QPoint(optRect.right() - 3, lineHeight);
-        painter->drawPolyline(polygon);
+        if (UiAnimationManager::instance()->isEnabled()) {
+            QLinearGradient grad(startPoint, lineHeight, optRect.right() - 3, lineHeight);
+            grad.setColorAt(0.0, QColor(124, 232, 255, 95));
+            grad.setColorAt(0.6, QColor(82, 165, 53, 45));
+            grad.setColorAt(1.0, QColor(124, 232, 255, 0));
+            painter->fillRect(startPoint, lineHeight, qMax(1, optRect.right() - 3 - startPoint), 2, grad);
+        } else {
+            penColor.setAlphaF(0.05f);
+            pen.setColor(penColor);
+            painter->setPen(pen);
+            QPolygon polygon;
+            // for some reason the height (yPos) doesn't look centered, so we are adding 1 to the center height
+            polygon << QPoint(startPoint, lineHeight) << QPoint(optRect.right() - 3, lineHeight);
+            painter->drawPolyline(polygon);
+        }
     }
     // END: horizontal line
 }

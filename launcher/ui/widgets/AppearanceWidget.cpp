@@ -51,6 +51,11 @@ AppearanceWidget::AppearanceWidget(bool themesOnly, QWidget* parent)
 {
     m_ui->setupUi(this);
 
+    m_icicleSoundsCheckBox = new QCheckBox(tr("Enable icicle shatter sounds"), this);
+    m_icicleSoundsCheckBox->setToolTip(tr("Play crystalline snap and shatter sound effects when breaking icicles."));
+    const int catIdx = m_ui->verticalLayout_5->indexOf(m_ui->enableCatCheckBox);
+    m_ui->verticalLayout_5->insertWidget(catIdx >= 0 ? catIdx + 1 : m_ui->verticalLayout_5->count(), m_icicleSoundsCheckBox);
+
     connect(m_ui->enableCatCheckBox, &QCheckBox::toggled, m_ui->catSettingsBox, &QWidget::setEnabled);
 
     m_ui->catPreview->setGraphicsEffect(new QGraphicsOpacityEffect(this));
@@ -107,6 +112,9 @@ void AppearanceWidget::applySettings()
     if (!catEnabled) {
         settings->set("TheCat", false);
     }
+    if (m_icicleSoundsCheckBox) {
+        settings->set("IcicleSounds", m_icicleSoundsCheckBox->isChecked());
+    }
     settings->set("CatOpacity", m_ui->catOpacitySlider->value());
     auto catFit = m_ui->catFitComboBox->currentIndex();
     settings->set("CatFit", catFit == 0 ? "fit" : catFit == 1 ? "fill" : "strech");
@@ -127,6 +135,9 @@ void AppearanceWidget::loadSettings()
     m_ui->fontSizeBox->setValue(fontSize);
 
     m_ui->enableCatCheckBox->setChecked(settings->get("EnableCat").toBool());
+    if (m_icicleSoundsCheckBox) {
+        m_icicleSoundsCheckBox->setChecked(settings->get("IcicleSounds").toBool());
+    }
     m_ui->catOpacitySlider->setValue(settings->get("CatOpacity").toInt());
 
     auto catFit = settings->get("CatFit").toString();

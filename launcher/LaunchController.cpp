@@ -93,11 +93,11 @@ void LaunchController::decideAccount()
         m_accountToUse = accounts->at(instanceAccountIndex);
     }
 
-    if (!accounts->anyAccountIsValid()) {
-        // Tell the user they need to log in at least one account in order to play.
+    if (!accounts->anyAccountIsValid() && m_wantedLaunchMode != LaunchMode::Offline) {
+        // Tell the user they need at least one account in order to play normally.
         auto reply = CustomMessageBox::selectable(m_parentWidget, tr("No Accounts"),
                                                   tr("In order to play Minecraft, you must have at least one Microsoft "
-                                                     "account which owns Minecraft logged in. "
+                                                     "or offline account added. "
                                                      "Would you like to open the account manager to add an account now?"),
                                                   QMessageBox::Information, QMessageBox::Yes | QMessageBox::No)
                          ->exec();
@@ -130,26 +130,22 @@ void LaunchController::decideAccount()
 
 LaunchDecision LaunchController::decideLaunchMode()
 {
-    if (!m_accountToUse || m_wantedLaunchMode == LaunchMode::Demo) {
+    if (m_wantedLaunchMode == LaunchMode::Demo) {
         m_actualLaunchMode = LaunchMode::Demo;
         return LaunchDecision::Continue;
     }
 
-    const auto* accounts = APPLICATION->accounts();
-    MinecraftAccountPtr accountToCheck = nullptr;
-
-    if (m_accountToUse->accountType() != AccountType::Offline) {
-        accountToCheck = m_accountToUse->ownsMinecraft() ? m_accountToUse : nullptr;
-    } else if (const auto defaultAccount = accounts->defaultAccount(); defaultAccount && defaultAccount->ownsMinecraft()) {
-        accountToCheck = defaultAccount;
-    } else {
-        for (int i = 0; i < accounts->count(); i++) {
-            if (const auto account = accounts->at(i); account->ownsMinecraft()) {
-                accountToCheck = account;
-                break;
-            }
-        }
+    if (!m_accountToUse) {
+        m_actualLaunchMode = (m_wantedLaunchMode == LaunchMode::Offline) ? LaunchMode::Offline : LaunchMode::Demo;
+        return LaunchDecision::Continue;
     }
+
+    if (m_accountToUse->accountType() == AccountType::Offline) {
+        m_actualLaunchMode = (m_wantedLaunchMode == LaunchMode::Offline) ? LaunchMode::Offline : LaunchMode::Normal;
+        return LaunchDecision::Continue;
+    }
+
+    MinecraftAccountPtr accountToCheck = m_accountToUse->ownsMinecraft() ? m_accountToUse : nullptr;
 
     if (!accountToCheck) {
         m_actualLaunchMode = LaunchMode::Demo;
@@ -301,6 +297,29 @@ void LaunchController::login()
             }
         }
 
+        emitFailed(tr("No account selected for launch"));
+        return;
+    }
+
+    if (!m_accountToUse) {
+        if (m_actualLaunchMode == LaunchMode::Offline) {
+            bool ok = false;
+            QString name = m_offlineName.isEmpty() ? askOfflineName("Player", &ok) : m_offlineName;
+            if (!m_offlineName.isEmpty()) {
+                ok = true;
+            }
+            if (ok) {
+                m_session = std::make_shared<AuthSession>();
+                m_session->launchMode = LaunchMode::Offline;
+                m_session->user_type = "offline";
+                m_session->uuid = MinecraftAccount::uuidFromUsername(name).toString(QUuid::Id128);
+                m_session->MakeOffline(name);
+                launchInstance();
+                return;
+            }
+            emitAborted();
+            return;
+        }
         emitFailed(tr("No account selected for launch"));
         return;
     }

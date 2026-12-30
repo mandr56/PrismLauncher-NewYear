@@ -30,6 +30,12 @@ class ActionButton : public QToolButton {
     void actionChanged()
     {
         setEnabled(m_action->isEnabled());
+        setProperty("mcVariant", m_action->property("mcVariant"));
+        setProperty("mcTilt3D", m_action->property("mcTilt3D"));
+        if (m_action->property("mcTilt3D").toBool()) {
+            setMouseTracking(true);
+            setAttribute(Qt::WA_Hover, true);
+        }
         // better pop up mode
         if (m_action->menu()) {
             setPopupMode(QToolButton::MenuButtonPopup);
@@ -66,7 +72,8 @@ WideBar::WideBar(QWidget* parent) : QToolBar(parent)
 void WideBar::addAction(QAction* action)
 {
     BarEntry entry;
-    entry.bar_action = addWidget(new ActionButton(action, this, m_use_default_action));
+    auto* btn = new ActionButton(action, this, m_use_default_action);
+    entry.bar_action = addWidget(btn);
     entry.menu_action = action;
     entry.type = BarEntry::Type::Action;
 
@@ -194,6 +201,15 @@ void WideBar::removeAction(QAction* action)
     iter->bar_action->setVisible(false);
     removeAction(iter->bar_action);
     m_entries.erase(iter);
+}
+
+QWidget* WideBar::buttonForAction(QAction* action)
+{
+    auto iter = getMatching(action);
+    if (iter == m_entries.end() || !iter->bar_action)
+        return nullptr;
+
+    return widgetForAction(iter->bar_action);
 }
 
 #include "WideBar.moc"

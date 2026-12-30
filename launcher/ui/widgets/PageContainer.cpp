@@ -54,6 +54,7 @@
 #include "settings/SettingsObject.h"
 
 #include "ui/widgets/IconLabel.h"
+#include "ui/widgets/UiAnimationManager.h"
 
 #include "Application.h"
 #include "DesktopServices.h"
@@ -227,6 +228,7 @@ void PageContainer::showPage(int row)
         m_pageStack->setCurrentIndex(m_currentPage->stackIndex);
         m_header->setText(m_currentPage->displayName());
         m_currentPage->opened();
+        UiAnimationManager::animateArea(this, m_pageStack->geometry());
     } else {
         m_pageStack->setCurrentIndex(0);
         m_header->setText(QString());

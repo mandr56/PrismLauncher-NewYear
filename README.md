@@ -11,6 +11,36 @@
   <br />This is a <b>fork</b> of the MultiMC Launcher and is <b>not</b> endorsed by it.
 </p>
 
+## New Year Edition (Unofficial Fork)
+
+> **Disclaimer:** This is an **unofficial** festive fork of [Prism Launcher](https://prismlauncher.org/) and is **not** affiliated with, endorsed by, or supported by the Prism Launcher project.
+
+### What's Changed
+
+- **New Year Theme & Minecraft-Style UI:** Custom festive palette (`NewYearTheme` + `FestiveMinecraftStyle`), animated UI transitions, pixel fonts (`Monocraft`, `Pixelify Sans`), and winter launcher icon.
+- **Interactive Icicles, Candy Canes & Garland:** Pixel icicles (with ~5% chance of candy canes) hanging along a dark-green garland across the top edge. They sway, break off and shatter on the floor, regrow from under the top edge, and play soft ice/candy sound effects (toggleable in Settings).
+- **Snow Accumulation:** Snow drifts down across the launcher, gradually settles on instance icons and the bottom floor.
+- **Candy-Cane Progress Bars:** All `QProgressBar` widgets use a pixelated diagonal red-and-white candy-cane pattern.
+- **3D Tilt on the Launch Button:** Hovering the **Launch** button tilts it in 3D toward the cursor (forward/back and left/right).
+- **Instance Selection Freeze Effect:** Selecting an instance plays a quick freeze-from-inside animation with pixel ice cracks and a sound effect.
+- **Offline Accounts Without License Check:** Modified account/launch checks (`AccountList`, `AccountListPage`, `VersionPage`, `LaunchController`) to allow creating and launching Offline accounts without first linking a Microsoft account.
+
+### Building on Windows (MSYS2 UCRT64)
+
+```bash
+cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake --build build --target PrismLauncher -j $(nproc)
+cmake --install build --prefix dist
+```
+
+*(Make sure not to commit `build/`, `dist/`, or `UserData/`.)*
+
+> **Note for downstream builders:** Per upstream Prism Launcher policy, review the API keys in `CMakeLists.txt` (replace with your own or set to `""`) before redistributing public binaries.
+
+---
+
+## Original Prism Launcher README
+
 ## Installation
 
 - All downloads and instructions for Prism Launcher can be found on our [Website](https://prismlauncher.org/download).

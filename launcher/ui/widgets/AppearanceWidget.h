@@ -24,6 +24,7 @@
 #include <translations/TranslationsModel.h>
 #include <QTextCursor>
 
+class QCheckBox;
 class QTextCharFormat;
 class SettingsObject;
 
@@ -57,4 +58,5 @@ class AppearanceWidget : public QWidget {
     bool m_themeSettingsLoaded = false;
     QTextCharFormat m_defaultFormat;
     bool m_themesOnly;
+    QCheckBox* m_icicleSoundsCheckBox = nullptr;
 };

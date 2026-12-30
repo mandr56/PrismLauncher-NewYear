@@ -50,10 +50,16 @@
 
 #include "VisualGroup.h"
 #include "ui/themes/CatPainter.h"
+#include "ui/themes/NewYearTheme.h"
 #include "ui/themes/ThemeManager.h"
+#include "ui/widgets/IcicleSoundPlayer.h"
+#include "ui/widgets/NewYearScene.h"
+
+#include <QVariantAnimation>
 
 #include <Application.h>
 #include <InstanceList.h>
+#include <settings/Setting.h>
 
 InstanceView::InstanceView(QWidget* parent) : QAbstractItemView(parent)
 {
@@ -61,7 +67,26 @@ InstanceView::InstanceView(QWidget* parent) : QAbstractItemView(parent)
     setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     setAcceptDrops(true);
     setAutoScroll(true);
+    setMouseTracking(true);
+    viewport()->setMouseTracking(true);
     setPaintCat(APPLICATION->settings()->get("TheCat").toBool());
+
+    m_newYearScene = new NewYearScene(this);
+    m_newYearScene->setEnabled(NewYearTheme::isActive());
+    m_freezeSoundsEnabled = APPLICATION->settings()->get("IcicleSounds").toBool();
+    m_newYearScene->setSoundsEnabled(m_freezeSoundsEnabled);
+    if (auto icicleSoundSetting = APPLICATION->settings()->getSetting("IcicleSounds")) {
+        connect(icicleSoundSetting.get(), &Setting::SettingChanged, m_newYearScene, [this](const Setting&, const QVariant& value) {
+            m_freezeSoundsEnabled = value.toBool();
+            m_newYearScene->setSoundsEnabled(m_freezeSoundsEnabled);
+        });
+    }
+    connect(m_newYearScene, &NewYearScene::requestRepaint, viewport(), QOverload<>::of(&QWidget::update));
+
+    m_freezeTimer = new QTimer(this);
+    m_freezeTimer->setInterval(16);
+    connect(m_freezeTimer, &QTimer::timeout, this, &InstanceView::onFreezeTick);
+
     connect(verticalScrollBar(), &QScrollBar::valueChanged, viewport(), QOverload<>::of(&QWidget::update));
     connect(horizontalScrollBar(), &QScrollBar::valueChanged, viewport(), QOverload<>::of(&QWidget::update));
 }
@@ -80,6 +105,91 @@ void InstanceView::setModel(QAbstractItemModel* model)
     QAbstractItemView::setModel(model);
     connect(model, &QAbstractItemModel::modelReset, this, &InstanceView::modelReset);
     connect(model, &QAbstractItemModel::rowsRemoved, this, &InstanceView::rowsRemoved);
+}
+
+void InstanceView::setSelectionModel(QItemSelectionModel* selModel)
+{
+    if (selectionModel()) {
+        disconnect(selectionModel(), &QItemSelectionModel::selectionChanged, this, nullptr);
+    }
+    QAbstractItemView::setSelectionModel(selModel);
+    if (!selModel)
+        return;
+
+    connect(selModel, &QItemSelectionModel::selectionChanged, this,
+            [this](const QItemSelection& selected, const QItemSelection& deselected) {
+                for (const QModelIndex& idx : deselected.indexes()) {
+                    const QString id = idx.data(InstanceList::InstanceIDRole).toString();
+                    if (!id.isEmpty()) {
+                        m_freezeStates.remove(id);
+                    }
+                }
+
+                if (!NewYearTheme::isActive()) {
+                    m_freezeStates.clear();
+                    return;
+                }
+
+                bool startedAny = false;
+                const bool visible = isVisible();
+                for (const QModelIndex& idx : selected.indexes()) {
+                    if (idx.column() != 0)
+                        continue;
+                    const QString id = idx.data(InstanceList::InstanceIDRole).toString();
+                    if (id.isEmpty())
+                        continue;
+
+                    if (visible) {
+                        m_freezeStates[id] = FreezeState{ 0.0, 1.0 };
+                        startedAny = true;
+                    } else {
+                        m_freezeStates[id] = FreezeState{ 1.0, 0.0 };
+                    }
+                }
+
+                if (startedAny) {
+                    if (m_freezeSoundsEnabled) {
+                        IcicleSoundPlayer::instance()->playFreeze();
+                    }
+                    if (m_freezeTimer && !m_freezeTimer->isActive()) {
+                        m_freezeTimer->start();
+                    }
+                }
+                viewport()->update();
+            });
+}
+
+void InstanceView::onFreezeTick()
+{
+    bool anyActive = false;
+    for (auto it = m_freezeStates.begin(); it != m_freezeStates.end(); ++it) {
+        if (it->progress < 1.0) {
+            it->progress = qMin(1.0, it->progress + 0.045);
+            anyActive = true;
+        }
+        if (it->flash > 0.0) {
+            it->flash = qMax(0.0, it->flash - 0.036);
+            anyActive = true;
+        }
+    }
+
+    viewport()->update();
+    if (!anyActive && m_freezeTimer) {
+        m_freezeTimer->stop();
+    }
+}
+
+void InstanceView::freezeStateForInstance(const QString& instId, qreal& outProgress, qreal& outFlash) const
+{
+    const auto it = m_freezeStates.constFind(instId);
+    if (it == m_freezeStates.constEnd()) {
+        outProgress = 1.0;
+        outFlash = 0.0;
+        return;
+    }
+    const qreal inv = 1.0 - std::clamp(it->progress, 0.0, 1.0);
+    outProgress = 1.0 - inv * inv * inv;  // OutCubic fast freeze expansion
+    outFlash = std::clamp(it->flash, 0.0, 1.0);
 }
 
 void InstanceView::dataChanged([[maybe_unused]] const QModelIndex& topLeft,
@@ -139,7 +249,7 @@ void InstanceView::updateScrollbar()
     if (m_groups.isEmpty()) {
         verticalScrollBar()->setRange(0, 0);
     } else {
-        int totalHeight = 0;
+        int totalHeight = (m_newYearScene && m_newYearScene->isEnabled()) ? NewYearScene::EavesReserveHeight : 0;
         // top margin
         totalHeight += m_categoryMargin;
         int itemScroll = 0;
@@ -262,6 +372,11 @@ int InstanceView::itemWidth() const
 
 void InstanceView::mousePressEvent(QMouseEvent* event)
 {
+    if (m_newYearScene && m_newYearScene->handleMousePress(event->pos(), event->button())) {
+        event->accept();
+        return;
+    }
+
     executeDelayedItemsLayout();
 
     QPoint visualPos = event->pos();
@@ -308,6 +423,34 @@ void InstanceView::mousePressEvent(QMouseEvent* event)
 
 void InstanceView::mouseMoveEvent(QMouseEvent* event)
 {
+    if (m_newYearScene) {
+        const bool handled = m_newYearScene->handleMouseMove(event->pos(), event->buttons());
+        viewport()->setCursor(m_newYearScene->isHoveringInteractive() ? Qt::PointingHandCursor : Qt::ArrowCursor);
+        if (handled && (event->buttons() & Qt::LeftButton)) {
+            event->accept();
+            return;
+        }
+    }
+
+    const QModelIndex hoverIdx = (m_newYearScene && m_newYearScene->isHoveringInteractive()) ? QModelIndex() : indexAt(event->pos());
+    if (hoverIdx != m_hoveredIndex) {
+        m_hoveredIndex = hoverIdx;
+        if (m_hoveredIndex.isValid()) {
+            setProperty("_hoverAmount", 0.0);
+            auto* anim = new QVariantAnimation(this);
+            anim->setDuration(140);
+            anim->setStartValue(0.0);
+            anim->setEndValue(1.0);
+            anim->setEasingCurve(QEasingCurve::OutCubic);
+            connect(anim, &QVariantAnimation::valueChanged, this, [this](const QVariant& v) {
+                setProperty("_hoverAmount", v);
+                viewport()->update();
+            });
+            anim->start(QAbstractAnimation::DeleteWhenStopped);
+        }
+        viewport()->update();
+    }
+
     executeDelayedItemsLayout();
 
     QPoint topLeft;
@@ -355,6 +498,11 @@ void InstanceView::mouseMoveEvent(QMouseEvent* event)
 
 void InstanceView::mouseReleaseEvent(QMouseEvent* event)
 {
+    if (m_newYearScene && m_newYearScene->handleMouseRelease(event->pos(), event->button())) {
+        event->accept();
+        return;
+    }
+
     executeDelayedItemsLayout();
 
     QPoint visualPos = event->pos();
@@ -429,6 +577,28 @@ void InstanceView::mouseDoubleClickEvent(QMouseEvent* event)
     }
 }
 
+void InstanceView::leaveEvent(QEvent* event)
+{
+    if (m_newYearScene) {
+        m_newYearScene->handleLeave();
+        viewport()->unsetCursor();
+    }
+    if (m_hoveredIndex.isValid()) {
+        m_hoveredIndex = QModelIndex();
+        viewport()->update();
+    }
+    QAbstractItemView::leaveEvent(event);
+}
+
+void InstanceView::setNewYearSceneEnabled(bool enabled)
+{
+    if (!m_newYearScene)
+        return;
+    m_newYearScene->setEnabled(enabled);
+    updateGeometries();
+    viewport()->update();
+}
+
 void InstanceView::setPaintCat(bool visible)
 {
     if (m_cat) {
@@ -448,6 +618,11 @@ void InstanceView::paintEvent([[maybe_unused]] QPaintEvent* event)
 
     QPainter painter(this->viewport());
 
+    if (m_newYearScene) {
+        m_newYearScene->setViewportSize(this->viewport()->size());
+        m_newYearScene->paintBackground(&painter, this->viewport()->rect());
+    }
+
     if (m_cat) {
         m_cat->paint(&painter, this->viewport()->rect());
     }
@@ -462,13 +637,16 @@ void InstanceView::paintEvent([[maybe_unused]] QPaintEvent* event)
 
         // calculate the rect for the overlay
         painter.setRenderHint(QPainter::Antialiasing, true);
-        QFont font("sans", 20);
+        QFont font("sans", 18);
         font.setBold(true);
 
         QRect bounds = viewport()->geometry();
         bounds.moveTop(0);
+        if (m_newYearScene && m_newYearScene->isEnabled()) {
+            bounds.adjust(0, NewYearScene::EavesReserveHeight, 0, 0);
+        }
         auto innerBounds = bounds;
-        innerBounds.adjust(10, 10, -10, -10);
+        innerBounds.adjust(16, 16, -16, -16);
 
         QColor background = QApplication::palette().color(QPalette::WindowText);
         QColor foreground = QApplication::palette().color(QPalette::Base);
@@ -479,22 +657,40 @@ void InstanceView::paintEvent([[maybe_unused]] QPaintEvent* event)
         textRect.moveCenter(bounds.center());
 
         auto wrapRect = textRect;
-        wrapRect.adjust(-10, -10, 10, 10);
+        wrapRect.adjust(-22, -16, 22, 16);
 
-        // check if we are allowed to draw in our area
-        if (!event->rect().intersects(wrapRect)) {
-            return;
+        if (m_newYearScene && m_newYearScene->isEnabled()) {
+            // Modern New Year frosted card for welcome screen
+            painter.setBrush(QColor(15, 27, 46, 215));
+            painter.setPen(QPen(QColor("#3E6E9E"), 2));
+            painter.drawRoundedRect(wrapRect, 10.0, 10.0);
+
+            painter.setPen(QColor("#7CE8FF"));
+            painter.drawLine(wrapRect.left() + 10, wrapRect.top() + 1, wrapRect.right() - 10, wrapRect.top() + 1);
+
+            painter.setPen(QColor("#EEF6FF"));
+            painter.setFont(font);
+            painter.drawText(textRect, Qt::AlignHCenter | Qt::TextWordWrap, emptyString);
+        } else {
+            // check if we are allowed to draw in our area
+            if (!event->rect().intersects(wrapRect)) {
+                painter.restore();
+                return;
+            }
+
+            painter.setBrush(QBrush(background));
+            painter.setPen(foreground);
+            painter.drawRoundedRect(wrapRect, 5.0, 5.0);
+
+            painter.setPen(foreground);
+            painter.setFont(font);
+            painter.drawText(textRect, Qt::AlignHCenter | Qt::TextWordWrap, emptyString);
         }
 
-        painter.setBrush(QBrush(background));
-        painter.setPen(foreground);
-        painter.drawRoundedRect(wrapRect, 5.0, 5.0);
-
-        painter.setPen(foreground);
-        painter.setFont(font);
-        painter.drawText(textRect, Qt::AlignHCenter | Qt::TextWordWrap, emptyString);
-
         painter.restore();
+        if (m_newYearScene) {
+            m_newYearScene->paintForeground(&painter, this->viewport()->rect());
+        }
         return;
     }
 
@@ -513,6 +709,7 @@ void InstanceView::paintEvent([[maybe_unused]] QPaintEvent* event)
         option.rect = backup;
     }
 
+    QVector<NewYearScene::InstanceCardTarget> cardTargets;
     for (int i = 0; i < model()->rowCount(); ++i) {
         const QModelIndex index = model()->index(i, 0);
         if (isIndexHidden(index)) {
@@ -527,10 +724,26 @@ void InstanceView::paintEvent([[maybe_unused]] QPaintEvent* event)
             option.state &= ~QStyle::State_Selected;
         }
         option.state |= (index == currentIndex()) ? QStyle::State_HasFocus : QStyle::State_None;
+        if (index == m_hoveredIndex) {
+            option.state |= QStyle::State_MouseOver;
+        } else {
+            option.state &= ~QStyle::State_MouseOver;
+        }
         if (!(flags & Qt::ItemIsEnabled)) {
             option.state &= ~QStyle::State_Enabled;
         }
         itemDelegate()->paint(&painter, option, index);
+
+        if (m_newYearScene && m_newYearScene->isEnabled()) {
+            const QString instId = index.data(InstanceList::InstanceIDRole).toString();
+            m_newYearScene->paintInstanceSnowCap(&painter, option.rect, instId);
+            cardTargets.append({ instId, option.rect });
+        }
+    }
+
+    if (m_newYearScene) {
+        m_newYearScene->setInstanceTargets(cardTargets);
+        m_newYearScene->paintForeground(&painter, this->viewport()->rect());
     }
 
     /*
@@ -567,6 +780,9 @@ void InstanceView::paintEvent([[maybe_unused]] QPaintEvent* event)
 
 void InstanceView::resizeEvent([[maybe_unused]] QResizeEvent* event)
 {
+    if (m_newYearScene) {
+        m_newYearScene->setViewportSize(viewport()->size());
+    }
     int newItemsPerRow = calculateItemsPerRow();
     if (newItemsPerRow != m_currentItemsPerRow) {
         m_currentCursorColumn = -1;
@@ -965,6 +1181,9 @@ void InstanceView::scrollContentsBy(int dx, int dy)
 {
     scrollDirtyRegion(dx, dy);
     viewport()->scroll(dx, dy);
+    if (m_newYearScene && m_newYearScene->isEnabled()) {
+        viewport()->update();
+    }
 }
 
 void InstanceView::scrollTo(const QModelIndex& index, ScrollHint hint)

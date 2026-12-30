@@ -852,6 +852,10 @@ SET(LAUNCHER_SOURCES
     ui/themes/CustomTheme.h
     ui/themes/DarkTheme.cpp
     ui/themes/DarkTheme.h
+    ui/themes/FestiveMinecraftStyle.cpp
+    ui/themes/FestiveMinecraftStyle.h
+    ui/themes/NewYearTheme.cpp
+    ui/themes/NewYearTheme.h
     ui/themes/ITheme.cpp
     ui/themes/ITheme.h
     ui/themes/HintOverrideProxyStyle.cpp
@@ -1142,6 +1146,12 @@ SET(LAUNCHER_SOURCES
     ui/widgets/JavaSettingsWidget.cpp
     ui/widgets/EditableLabel.h
     ui/widgets/EditableLabel.cpp
+    ui/widgets/IcicleSoundPlayer.h
+    ui/widgets/IcicleSoundPlayer.cpp
+    ui/widgets/NewYearScene.h
+    ui/widgets/NewYearScene.cpp
+    ui/widgets/UiAnimationManager.h
+    ui/widgets/UiAnimationManager.cpp
 
     # GUI - instance group view
     ui/instanceview/InstanceProxyModel.cpp
@@ -1202,6 +1212,8 @@ qt_add_resources(LAUNCHER_RESOURCES
     resources/flat/flat.qrc
     resources/flat_white/flat_white.qrc
     resources/documents/documents.qrc
+    resources/fonts/fonts.qrc
+    resources/sounds/sounds.qrc
     resources/shaders/shaders.qrc
     "${CMAKE_CURRENT_BINARY_DIR}/../${Launcher_Branding_LogoQRC}"
 )
@@ -1240,8 +1252,8 @@ target_link_libraries(Launcher_logic
     qdcss
     BuildConfig
     Qt${QT_VERSION_MAJOR}::Widgets
-    # Required for WinRT
-    $<$<STREQUAL:${CMAKE_SYSTEM_NAME},Windows>:WindowsApp>
+    # Required for WinRT and icicle waveOut audio
+    $<$<STREQUAL:${CMAKE_SYSTEM_NAME},Windows>:WindowsApp;winmm>
 )
 
 # MinGW has three main methods of getting WinRT headers:

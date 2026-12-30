@@ -36,12 +36,16 @@
 #pragma once
 
 #include <QCache>
+#include <QHash>
 #include <QLineEdit>
 #include <QListView>
 #include <QScrollBar>
+#include <QTimer>
 #include <functional>
 #include "VisualGroup.h"
 #include "ui/themes/CatPainter.h"
+
+class NewYearScene;
 
 struct InstanceViewRoles {
     enum { GroupRole = Qt::UserRole };
@@ -55,6 +59,7 @@ class InstanceView : public QAbstractItemView {
     ~InstanceView();
 
     void setModel(QAbstractItemModel* model) override;
+    void setSelectionModel(QItemSelectionModel* selectionModel) override;
 
     using visibilityFunction = std::function<bool(const QString&)>;
     void setSourceOfGroupCollapseStatus(visibilityFunction f) { m_fVisibility = f; }
@@ -79,6 +84,8 @@ class InstanceView : public QAbstractItemView {
 
     int spacing() const { return m_spacing; };
     void setPaintCat(bool visible);
+    void setNewYearSceneEnabled(bool enabled);
+    void freezeStateForInstance(const QString& instId, qreal& outProgress, qreal& outFlash) const;
 
    public slots:
     virtual void updateGeometries() override;
@@ -101,6 +108,7 @@ class InstanceView : public QAbstractItemView {
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
     void mouseDoubleClickEvent(QMouseEvent* event) override;
+    void leaveEvent(QEvent* event) override;
     void paintEvent(QPaintEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
 
@@ -120,16 +128,28 @@ class InstanceView : public QAbstractItemView {
     visibilityFunction m_fVisibility;
 
     // geometry
-    int m_leftMargin = 5;
-    int m_rightMargin = 5;
-    int m_bottomMargin = 5;
-    int m_categoryMargin = 5;
-    int m_spacing = 5;
+    int m_leftMargin = 10;
+    int m_rightMargin = 10;
+    int m_bottomMargin = 10;
+    int m_categoryMargin = 8;
+    int m_spacing = 10;
     int m_itemWidth = 100;
     int m_currentItemsPerRow = -1;
     int m_currentCursorColumn = -1;
     mutable QCache<int, QRect> m_geometryCache;
     CatPainter* m_cat = nullptr;
+    NewYearScene* m_newYearScene = nullptr;
+    QPersistentModelIndex m_hoveredIndex;
+
+    struct FreezeState {
+        qreal progress = 1.0;
+        qreal flash = 0.0;
+    };
+    QHash<QString, FreezeState> m_freezeStates;
+    QTimer* m_freezeTimer = nullptr;
+    bool m_freezeSoundsEnabled = true;
+
+    void onFreezeTick();
 
     // point where the currently active mouse action started in geometry coordinates
     QPoint m_pressedPosition;

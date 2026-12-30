@@ -28,6 +28,7 @@ class WideBar : public QToolBar {
     QMenu* createContextMenu(QWidget* parent = nullptr, const QString& title = QString());
 
     void removeAction(QAction* action);
+    QWidget* buttonForAction(QAction* action);
 
    private:
     struct BarEntry {
