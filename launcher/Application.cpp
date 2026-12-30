@@ -764,6 +764,7 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
         // Used to reliably determine the true version of Java currently installed via the options above
         m_settings->registerSetting("AutomaticJavaHashes", "{}");
         m_settings->registerSetting("UserAskedAboutAutomaticJavaDownload", false);
+        m_settings->registerSetting("UserAskedAboutAccount", false);
 
         // Legacy settings
         m_settings->registerSetting("OnlineFixes", false);
@@ -1260,8 +1261,10 @@ bool Application::createSetupWizard()
     bool pasteInterventionRequired = settings()->get("PastebinURL") != "";
     bool validWidgets = m_themeManager->isValidApplicationTheme(settings()->get("ApplicationTheme").toString());
     bool validIcons = m_themeManager->isValidIconTheme(settings()->get("IconTheme").toString());
-    bool login = !m_accounts->anyAccountIsValid() && (capabilities().testAnyFlags(Application::SupportsMSA));
     bool themeInterventionRequired = !validWidgets || !validIcons;
+    bool isFirstRun = languageRequired || themeInterventionRequired;
+    bool login = !settings()->get("UserAskedAboutAccount").toBool() && !m_accounts->anyAccountIsValid() &&
+                 (capabilities().testAnyFlags(Application::SupportsMSA)) && isFirstRun;
     bool wizardRequired = javaRequired || languageRequired || pasteInterventionRequired || themeInterventionRequired || askjava || login;
     if (wizardRequired) {
         const bool darkMode = QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark;
@@ -1308,6 +1311,9 @@ bool Application::createSetupWizard()
         }
         if (setupWizard.exec() != QDialog::Accepted) {
             qWarning() << "Setup wizard was not completed; continuing with the current settings";
+        }
+        if (login) {
+            settings()->set("UserAskedAboutAccount", true);
         }
     }
 
