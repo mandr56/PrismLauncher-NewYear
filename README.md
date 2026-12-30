@@ -14,6 +14,8 @@
 ## New Year Edition (Unofficial Fork)
 
 > **Disclaimer:** This is an **unofficial** festive fork of [Prism Launcher](https://prismlauncher.org/) and is **not** affiliated with, endorsed by, or supported by the Prism Launcher project.
+>
+> **Warning:** This fork modifies offline account restrictions and is intended for offline/singleplayer/non-licensed testing. Avoid using official Microsoft/Mojang accounts if you want to strictly follow upstream policies.
 
 ### What's Changed
 
